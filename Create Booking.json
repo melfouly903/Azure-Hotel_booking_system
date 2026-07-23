@@ -1,0 +1,305 @@
+{
+  "name": "Create Booking",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "customer_name"
+            },
+            {
+              "name": "phone"
+            },
+            {
+              "name": "email"
+            },
+            {
+              "name": "room_id",
+              "type": "number"
+            },
+            {
+              "name": "check_in"
+            },
+            {
+              "name": "check_out"
+            },
+            {
+              "name": "guests",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "a93450bc-2f96-47d1-b229-0d5bb67faa6f",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "rooms",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "room_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.room_id }}"
+            }
+          ]
+        }
+      },
+      "id": "15043ad9-fe38-4486-942e-1a5ee99bb6c7",
+      "name": "Get many rows",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        304,
+        -80
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "Iezh05d3t1qMWMcg",
+          "name": "Hotel"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const room = $input.first().json;\n\nconst trigger = $('When Executed by Another Workflow').first().json;\n\nconst checkIn = new Date(trigger.check_in);\nconst checkOut = new Date(trigger.check_out);\n\nconst nights = Math.ceil(\n  (checkOut - checkIn) / (1000 * 60 * 60 * 24)\n);\n\nconst totalPrice = nights * room.price_per_night;\n\nreturn [{\n  json: {\n    ...trigger,\n    total_price: totalPrice\n  }\n}];"
+      },
+      "id": "ebfdca60-0a70-46cf-99d0-70058f59cb4d",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "tableId": "bookings",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "customer_name",
+              "fieldValue": "={{$json.customer_name}}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{$json.phone}}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{$json.email}}"
+            },
+            {
+              "fieldId": "room_id",
+              "fieldValue": "={{$json.room_id}}"
+            },
+            {
+              "fieldId": "check_in",
+              "fieldValue": "={{$json.check_in}}"
+            },
+            {
+              "fieldId": "check_out",
+              "fieldValue": "={{$json.check_out}}"
+            },
+            {
+              "fieldId": "guests",
+              "fieldValue": "={{$json.guests}}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "Confirmed"
+            },
+            {
+              "fieldId": "created_at",
+              "fieldValue": "={{$now}}"
+            }
+          ]
+        }
+      },
+      "id": "d59fb330-5993-4215-8e0c-b1803bacee22",
+      "name": "Create a row",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        608,
+        -112
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "Iezh05d3t1qMWMcg",
+          "name": "Hotel"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "rooms",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "room_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.room_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "status",
+              "fieldValue": "Occupied"
+            }
+          ]
+        }
+      },
+      "id": "9da2b730-4a73-49a8-96b0-563cf10fa44e",
+      "name": "Update a row",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        784,
+        112
+      ],
+      "credentials": {
+        "supabaseApi": {
+          "id": "Iezh05d3t1qMWMcg",
+          "name": "Hotel"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Code in JavaScript').item.json.email }}",
+        "subject": "=Booking Confirmation - Room {{ $('Code in JavaScript').item.json.room_id }}",
+        "message": "=<h2>Booking Confirmed</h2>\n<p>Dear {{ $('Code in JavaScript').item.json.customer_name }},</p>\n<p>Thank you for your booking. Here are your details:</p>\n<ul>\n  <li><strong>Room:</strong> {{ $('Code in JavaScript').item.json.room_id }}</li>\n  <li><strong>Check-in:</strong> {{ $('Code in JavaScript').item.json.check_in }}</li>\n  <li><strong>Check-out:</strong> {{ $('Code in JavaScript').item.json.check_out }}</li>\n  <li><strong>Guests:</strong> {{ $('Code in JavaScript').item.json.guests }}</li>\n  <li><strong>Total Price:</strong> {{ $('Code in JavaScript').item.json.total_price }}</li>\n</ul>\n<p>We look forward to welcoming you!</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "def9918c-3d9a-41a0-a458-bd77c87e9a47",
+      "name": "Send Confirmation Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        -80
+      ],
+      "webhookId": "b63670de-94dd-4995-8e6c-fdea38a2c567",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "7lp05X1oWn0WjlOW",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"success\": true,\n  \"booking_status\": \"Confirmed\",\n  \"room_id\": \"={{$json.room_id}}\",\n  \"total_price\": \"={{$json.total_price}}\"\n}",
+        "options": {}
+      },
+      "id": "e7f6fc4d-cc8a-4b7c-a04b-5ea47af4b8e0",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        144
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update a row": {
+      "main": [
+        [
+          {
+            "node": "Send Confirmation Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Confirmation Email": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0d2ed262-9181-4f37-b57e-ecdc64e38996",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b1f824b6020edb3e5d2dbd25cecda4c78dcfbcc0b205085b9eb5f29f334f787e"
+  },
+  "nodeGroups": [],
+  "id": "lXFsGetRl1aFCR5O",
+  "tags": []
+}

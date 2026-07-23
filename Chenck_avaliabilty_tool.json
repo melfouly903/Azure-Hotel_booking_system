@@ -1,0 +1,216 @@
+{
+  "name": "Chenck_avaliabilty_tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "room_type"
+            },
+            {
+              "name": "guests",
+              "type": "number"
+            },
+            {
+              "name": "check_in"
+            },
+            {
+              "name": "check_out"
+            }
+          ]
+        }
+      },
+      "id": "bb09fb12-3b42-4bf8-9252-88eb4851bf4b",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "rooms",
+        "filterType": "string",
+        "filterString": "=status=eq.Available&capacity=gte.{{ $json.guests }}&room_type=eq.{{ $json.room_type }}"
+      },
+      "id": "b41e3490-f375-4789-b33d-fcaf8fc7a3e4",
+      "name": "Get rooms",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        224,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "Iezh05d3t1qMWMcg",
+          "name": "Hotel"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "bookings",
+        "filterType": "string",
+        "filterString": "status=eq.Confirmed"
+      },
+      "id": "32308870-6085-4d70-a95b-9a45194ad824",
+      "name": "Get booking",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        448,
+        -128
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseApi": {
+          "id": "Iezh05d3t1qMWMcg",
+          "name": "Hotel"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get data from previous nodes\nconst rooms = $('Get rooms').all();\nconst bookings = $('Get booking').all();\n\n// Inputs from Execute Workflow Trigger\nconst checkIn = new Date($json.check_in);\nconst checkOut = new Date($json.check_out);\n\nconst availableRooms = [];\n\nfor (const room of rooms) {\n\n  const roomData = room.json;\n\n  // كل الحجوزات الخاصة بنفس الغرفة\n  const roomBookings = bookings.filter(\n    b =>\n      b.json.room_id === roomData.room_id &&\n      b.json.status === 'Confirmed'\n  );\n\n  let isAvailable = true;\n\n  for (const booking of roomBookings) {\n\n    const bookingCheckIn = new Date(booking.json.check_in);\n    const bookingCheckOut = new Date(booking.json.check_out);\n\n    // هل يوجد تداخل؟\n    if (\n      checkIn < bookingCheckOut &&\n      checkOut > bookingCheckIn\n    ) {\n      isAvailable = false;\n      break;\n    }\n  }\n\n  if (isAvailable) {\n    availableRooms.push({\n      json: {\n        available: true,\n        room_id: roomData.room_id,\n        room_number: roomData.room_number,\n        room_type: roomData.room_type,\n        capacity: roomData.capacity,\n        price_per_night: roomData.price_per_night\n      }\n    });\n  }\n}\n\n// لو مفيش غرف\nif (availableRooms.length === 0) {\n  return [{\n    json: {\n      available: false,\n      message: \"No rooms available for the selected dates.\"\n    }\n  }];\n}\n\nreturn availableRooms;"
+      },
+      "id": "dd0e0cd0-a1ff-4a13-8f58-e090345f4a33",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "42051153-d1a8-4b4e-b039-4db7a2692808",
+              "leftValue": "={{ $json.available }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bde03e2b-c0f3-40f1-8468-bbd800c14e3b",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"available\": false,\n  \"message\": \"Sorry, no rooms are available for the selected dates.\"\n}",
+        "options": {}
+      },
+      "id": "3338d58c-e256-4964-821a-291bef79ad93",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get rooms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get rooms": {
+      "main": [
+        [
+          {
+            "node": "Get booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get booking": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "9789ad34-65d7-465a-8e2b-e94814cbd909",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b1f824b6020edb3e5d2dbd25cecda4c78dcfbcc0b205085b9eb5f29f334f787e"
+  },
+  "nodeGroups": [],
+  "id": "BEfz1PlLAXjiLRhJ",
+  "tags": []
+}
